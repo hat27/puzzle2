@@ -10,6 +10,7 @@ import traceback
 import importlib
 
 from . import PzLog
+from . import constants
 from . import pz_env as pz_env
 from . import pz_config as pz_config
 from . import run_process as run_process
@@ -22,12 +23,6 @@ except NameError:
         # for py3.4+
         from importlib import reload
 
-
-# RETURN_SUCCESS = 0
-# RETURN_ERROR = 1
-# RETURN_SKIPPED = 2
-# RETURN_TASK_STOPPED = 3
-# RETURN_PIECE_NOT_FOUND = 4
 
 class Puzzle(object):
     def __init__(self, name="puzzle", **kwargs):
@@ -83,9 +78,7 @@ class Puzzle(object):
                 data = [common]
             for i, d in enumerate(data):
                 if self.break_:
-                    # return_code = 3
                     self.logger.debug("break: {}".format(step))
-                    # self.logger.details.update_code(return_code)
                     return
 
                 self.execute_step(tasks=tasks,
@@ -121,11 +114,10 @@ class Puzzle(object):
                                                 data=data
                                                 )
 
-                    # Rest of the pipeline tasks will be skipped when
-                    # 1. break_on_exceptions is set to TRUE
-                    # 2. Exceptions (return flags 1,3,4,5) are caught through return_code
-                    break_on_exceptions = task.get("break_on_exceptions", False)
-                    if response.get("return_code", 0) not in [0, 2] and break_on_exceptions:
+                    code = response.get("return_code", constants.RETURNCODE_SUCCESS)
+                    if task.get("break_on_exceptions", False) and code not in (
+                        constants.RETURNCODE_SUCCESS, constants.RETURNCODE_SKIPPED
+                    ):
                         self.break_ = True
                         self.logger.debug("break on exceptions")
                         break
@@ -141,7 +133,8 @@ class Puzzle(object):
 
         # initialize details log
         task_index, index_name = self.logger.details.set_name(task["name"])
-        self.logger.details.set_header(0, "successed: {}".format(task["name"]))
+        self.logger.details.set_header(constants.RETURNCODE_SUCCESS,
+                                       "successed: {}".format(task["name"]))
         if "comment" in task and task["comment"] != "":
             self.logger.details.add_detail(task["comment"])
 
@@ -153,9 +146,10 @@ class Puzzle(object):
         except BaseException:
             error = traceback.format_exc()
             self.logger.critical(error)
-            self.logger.details.set_header(4, "import error: {}.py".format(module_path.split(".")[-1]))
+            code = constants.RETURNCODE_MODULE_IMPORT_ERROR
+            self.logger.details.set_header(code, "import error: {}.py".format(module_path.split(".")[-1]))
             self.logger.details.add_detail(error)
-            return {"return_code": 4}
+            return {"return_code": code}
 
         inp = datetime.datetime.now()
 
@@ -166,12 +160,13 @@ class Puzzle(object):
             error = traceback.format_exc()
             self.logger.critical(error)
             self.logger.details.add_detail(error)
-            self.logger.details.set_header(4, "execute error: {}.py".format(module_path.split(".")[-1]))
-            return {"return_code": 4}
+            code = constants.RETURNCODE_MODULE_EXECUTION_ERROR
+            self.logger.details.set_header(code, "execute error: {}.py".format(module_path.split(".")[-1]))
+            return {"return_code": code}
 
         self.logger.info("task takes: {}\n".format(datetime.datetime.now() - inp))  # TODO: Check?
         if response is None:
-            response = {"return_code": 0}
+            response = {"return_code": constants.RETURNCODE_SUCCESS}
 
         self.logger.details.update_code(response["return_code"])
 
@@ -197,17 +192,7 @@ class Puzzle(object):
         return response
 
     def play(self, steps, data_set, default_context={}):
-        """
-         --------------------
-         response return_code
-         --------------------
-         0: Success
-         1: Error
-         2: Skipped
-         3: Break
-         4: Module import error/ traceback error
-         5: Required key does not exist
-        """
+        """Run the steps and record task return codes (see puzzle2.constants)."""
         def _append_sys_path(path):
             if os.path.normpath(path) not in [os.path.normpath(l) for l in sys.path]:
                 sys.path.append(os.path.normpath(path))
