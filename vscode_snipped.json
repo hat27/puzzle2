@@ -3,6 +3,7 @@
 		"prefix": "puzzle2 task template",
 		"description": "template for full use of puzzle2 task.",
 		"body": [
+			"from puzzle2 import constants",
 			"from puzzle2.PzLog import PzLog",
 			"",
 			"TASK_NAME = \"$TM_FILENAME_BASE\"",
@@ -22,7 +23,7 @@
 			"    if not logger:",
 			"        logger = PzLog().logger",
 			"",
-			"    return_code = 0",
+			"    return_code = constants.RETURNCODE_SUCCESS",
 			"",
 			"    $0",
 			"",

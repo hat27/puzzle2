@@ -5,6 +5,9 @@ import time
 import traceback
 
 from . import PzLog
+from . import constants
+
+
 class PzTask(object):
     def __init__(self, **args):
         self.task = args.get("task", {})
@@ -14,18 +17,7 @@ class PzTask(object):
         self.logger = self.context.get("logger")
         self.module = args.get("module", False)
 
-        self.return_code = 0
-        """
-         --------------------
-         response return_code
-         --------------------
-         0: Success
-         1: Error
-         2: Skipped
-         3: Break
-         4: Module import error
-         5: Required key does not exist
-        """
+        self.return_code = constants.RETURNCODE_SUCCESS
         self.task.setdefault("name", "untitled")
         self.name = self.task["name"]
 
@@ -66,16 +58,16 @@ class PzTask(object):
                 attr_name = k.replace("context.", "").replace("data.", "")
                 if attr_name not in d:
                     self.skip = True
-                    self.return_code = 2
+                    self.return_code = constants.RETURNCODE_SKIPPED
                     break
                 if isinstance(v, list):
                     if d[attr_name] not in v:
                         self.skip = True
-                        self.return_code = 2
+                        self.return_code = constants.RETURNCODE_SKIPPED
                 else:
                     if v != d[attr_name]:
                         self.skip = True
-                        self.return_code = 2
+                        self.return_code = constants.RETURNCODE_SKIPPED
 
         for k, v in self.task.get("data_override", {}).items():
             self.data[k] = v
@@ -87,20 +79,10 @@ class PzTask(object):
                 self.logger.critical("required key is not exists in 'data': {}".format(data_key_required_text))
                 self.logger.details.add_detail("required key is not exists in 'data': {}".format(data_key_required_text))
                 self.skip = True
-                self.return_code = 5
+                self.return_code = constants.RETURNCODE_REQUIRED_KEY_NOT_FOUND
 
     def execute(self, context_data={}):
-        """
-         --------------------
-         response return_code
-         --------------------
-         0: Success
-         1: Error
-         2: Skipped
-         3: Task stopped
-         4: module import error
-         5: require key is not exists
-        """
+        """Return a task response with a return_code (see puzzle2.constants)."""
 
         # Use self.context[_data] by default.
         # Only use optional context_data if provided, such as executing this instance several times.
